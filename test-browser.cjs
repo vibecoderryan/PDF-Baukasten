@@ -37,6 +37,12 @@ const dir=process.env.TEST_DIR||'/tmp/pdf-baukasten-test';
   await page.locator('#back').click();await page.locator('[data-tool=split]').click();
   await page.locator('#files').setInputFiles(path.join(dir,'input.pdf'));await page.waitForFunction(()=>document.querySelectorAll('#pages .page').length===3);
   await page.locator('#range').fill('2');const dep3=page.waitForEvent('download');await page.locator('#export').click();await (await dep3).saveAs(path.join(dir,'split-output.pdf'));
+  await page.locator('#split-mode').selectOption('individual');
+  const dep4=page.waitForEvent('download');await page.locator('#export').click();await (await dep4).saveAs(path.join(dir,'split-all.zip'));
+  await page.locator('#all').click();await page.locator('#rotate-left').click();await page.locator('#undo').click();
+  assert.equal(await page.locator('#pages .page.active').count(),3);
+  await page.locator('#none').click();assert.equal(await page.locator('#pages .page.active').count(),0);
+
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
   console.log('Browser smoke test passed, no external requests or JS errors.');
  }finally{await browser.close()}

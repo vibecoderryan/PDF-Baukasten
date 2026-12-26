@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.0 — 26.12.2026
+- Mehrfachauswahl, alle/keine Seiten auswählen, gemeinsam verschieben, links/rechts drehen, duplizieren und löschen.
+- Reihenfolge des gesamten Dokuments umkehren; Rückgängig/Wiederholen für Seitenbearbeitung und Dateiimporte.
+- Auswahl als Seitenbereich übernehmen.
+- PDF aufteilen: Extraktion, jede Seite einzeln, feste Gruppen oder freie Gruppen als ZIP.
+- Bilder zu PDF mit A4/A5, automatischer oder fester Ausrichtung und wählbaren Rändern; Bildproportionen bleiben erhalten.
+- Funktions- und Integritätstests für PDF, Bildlayout und ZIP-Export ergänzt. Echtes Browser-/Safari-Testing bleibt offen.
+- Flaches GitHub-/Netlify-Paket, unveränderte Bereitstellung im Repository-Hauptverzeichnis.
+
 ## 1.1.0 — 26.12.2026
 - GitHub-Paket ohne Unterordner: alle Dateien im Hauptverzeichnis, PDF.js-Binärressourcen gebündelt. Keine funktionalen Erweiterungen.
 - Wechsel auf rein statische GitHub-/Netlify-Entwicklungsfassung mit lokaler PDF-Verarbeitung.
@@ -11,7 +20,6 @@
 - Keine Installation oder Änderung auf dem Raspberry Pi.
 
 ## Weiterentwicklung (abgestimmter Plan)
-- 1.2.0: Seitenverwaltung und Bilder zu PDF vervollständigen
 - 1.3.0: Dokumentenverwaltung mit Ordnern und Projektspeicherung
 - 1.4.0: Text, Wasserzeichen, Seitenzahlen, Kopf-/Fußzeilen
 - 1.5.0: Unterschriften, Formulare, Inhaltsverzeichnisse
