@@ -42,6 +42,21 @@ const dir=process.env.TEST_DIR||'/tmp/pdf-baukasten-test';
   await page.locator('#all').click();await page.locator('#rotate-left').click();await page.locator('#undo').click();
   assert.equal(await page.locator('#pages .page.active').count(),3);
   await page.locator('#none').click();assert.equal(await page.locator('#pages .page.active').count(),0);
+  await page.locator('#save-project').click();await page.locator('#entry-name').fill('Browser Testprojekt');await page.locator('#entry-submit').click();
+  await page.waitForFunction(()=>document.getElementById('project-label').textContent==='Browser Testprojekt');
+  await page.locator('.main-nav [data-view=projects]').click();await page.locator('#library-view').waitFor();
+  await page.getByText('Browser Testprojekt',{exact:true}).waitFor();await page.reload();
+  await page.getByText('Browser Testprojekt',{exact:true}).click();
+  await page.waitForFunction(()=>document.querySelectorAll('#pages .page').length===3);
+  assert.equal(await page.locator('#project-label').textContent(),'Browser Testprojekt');
+  await page.locator('.main-nav [data-view=documents]').click();await page.locator('#new-folder').click();await page.locator('#entry-name').fill('Browser Testordner');await page.locator('#entry-submit').click();
+  await page.getByText('Browser Testordner',{exact:true}).click();
+  await page.locator('#library-files').setInputFiles(path.join(dir,'input.pdf'));
+  await page.getByText('input.pdf',{exact:true}).waitFor();await page.reload();
+  await page.getByText('Browser Testordner',{exact:true}).click();
+  await page.getByText('input.pdf',{exact:true}).click();await page.locator('#entry-submit').click();
+  await page.waitForFunction(()=>document.querySelectorAll('#pages .page').length===3);
+
 
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
   console.log('Browser smoke test passed, no external requests or JS errors.');

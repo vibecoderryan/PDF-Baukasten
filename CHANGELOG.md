@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.3.0 — 26.12.2026
+- Dokumente und Projekte als eigene Hauptbereiche.
+- Gemeinsame Ordnerstruktur mit Unterordnern, Umbenennen, Verschieben und geschütztem Löschen; Suche im aktuellen Ordner.
+- Originale importieren, herunterladen, in Werkzeug öffnen; bearbeitete PDFs separat speichern.
+- Projekte mit Originalquellen, Reihenfolge, Rotation, Textseiten und Exporteinstellungen manuell speichern, öffnen, aktualisieren oder als neues Projekt speichern.
+- Lokale IndexedDB-Speicherung mit Transaktionen und Konflikterkennung; keine Serveraccounts oder Synchronisation.
+- Speichermodell, Projektwiederherstellung und bisherige PDF-Funktionen getestet. Tatsächlicher Browser-/IndexedDB-Test noch offen.
+- Flaches GitHub-/Netlify-Paket ohne Unterordner.
+
 ## 1.2.0 — 26.12.2026
 - Mehrfachauswahl, alle/keine Seiten auswählen, gemeinsam verschieben, links/rechts drehen, duplizieren und löschen.
 - Reihenfolge des gesamten Dokuments umkehren; Rückgängig/Wiederholen für Seitenbearbeitung und Dateiimporte.
@@ -20,7 +29,6 @@
 - Keine Installation oder Änderung auf dem Raspberry Pi.
 
 ## Weiterentwicklung (abgestimmter Plan)
-- 1.3.0: Dokumentenverwaltung mit Ordnern und Projektspeicherung
 - 1.4.0: Text, Wasserzeichen, Seitenzahlen, Kopf-/Fußzeilen
 - 1.5.0: Unterschriften, Formulare, Inhaltsverzeichnisse
 - 1.6.0: Textsuche, dauerhafte Schwärzung, Komprimierung

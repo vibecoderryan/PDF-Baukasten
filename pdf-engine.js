@@ -17,7 +17,7 @@ export async function inspect(file,mode){
  const count=doc.getPageCount();if(count<1||count>LIMITS.pages)throw Error('Eine Quelle muss 1 bis 200 Seiten enthalten.');
  // Page-level interactive annotations and actions are not supported in this version.
  for(const page of doc.getPages()){page.node.delete(PDFName.of('Annots'));page.node.delete(PDFName.of('AA'));}
- return {doc,count,name:file.name,size:file.size,image};
+ return {doc,count,name:file.name,size:file.size,image,file};
 }
 async function imageData(file){
  const url=URL.createObjectURL(file);let image=new Image();
@@ -52,7 +52,7 @@ async function template(doc,spec){
  try{
   if(spec.title.trim()){for(const line of wrap(spec.title,bold,20,w-72)){if(y<45)throw Error('Titel passt nicht auf die Seite.');page.drawText(line,{x:36,y,size:20,font:bold});y-=26;}y-=10;page.drawLine({start:{x:36,y},end:{x:w-36,y},color:rgb(.25,.36,.52),thickness:1});y-=28;}
   for(const para of spec.text.split(/\r?\n/)){for(const line of wrap(para,font,11,w-72)){if(y<40)throw Error('Text passt nicht auf eine Seite. Bitte auf mehrere Seiten verteilen.');page.drawText(line,{x:36,y,size:11,font});y-=16;}y-=4;}
- }catch(e){if(/WinAnsi/.test(e.message))throw Error('Ein Zeichen wird in Version 1.2.0 nicht unterstützt.');throw e}
+ }catch(e){if(/WinAnsi/.test(e.message))throw Error('Ein Zeichen wird in Version 1.3.0 nicht unterstützt.');throw e}
  return page;
 }
 export async function build(sources,pages,{imageLayout=DEFAULT_IMAGE_LAYOUT}={}){
@@ -64,7 +64,7 @@ export async function build(sources,pages,{imageLayout=DEFAULT_IMAGE_LAYOUT}={})
   else {const source=sources[spec.source];if(!source)throw Error('Quelldatei fehlt.');let src=source.doc;if(source.image&&JSON.stringify(imageLayout)!==JSON.stringify(DEFAULT_IMAGE_LAYOUT)){if(!imageDocs.has(spec.source))imageDocs.set(spec.source,await imageDocument(source.image,imageLayout));src=imageDocs.get(spec.source);}[page]=await out.copyPages(src,[spec.index]);out.addPage(page);}
   page.setRotation(degrees((page.getRotation().angle+spec.rotation)%360));
  }
- out.setTitle('PDF-Baukasten');out.setCreator('PDF-Baukasten 1.2.0');const bytes=await out.save({useObjectStreams:true});
+ out.setTitle('PDF-Baukasten');out.setCreator('PDF-Baukasten 1.3.0');const bytes=await out.save({useObjectStreams:true});
  if(bytes.length>LIMITS.output)throw Error('Das Ergebnis ist zu groß. Bitte aufteilen.');
  return bytes;
 }
