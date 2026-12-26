@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.4.0 — 26.12.2026
+- Vier neue einzelne Gestaltungswerkzeuge: Text auf vorhandenen Seiten, Seitenzahlen, Kopf-/Fußzeilen und Text-Wasserzeichen.
+- Einstellbare Schriftgröße, Stil und Farbe; Textposition, Randabstand, Nummernformat, Wasserzeichen-Winkel und Deckkraft.
+- Einzelne, mehrere oder alle Seiten gestalten; Elemente getrennt entfernen, rückgängig machen, Vorschau und PDF-Export.
+- Dokument im selben Arbeitsbereich zwischen Werkzeugen wechseln; Gestaltung und Projekte bleiben dabei erhalten.
+- Gestaltung wird im lokalen Projekt gespeichert. Automatische Seitennummern werden an die exportierte Reihenfolge angepasst.
+- Tests: überlagerte Texte und Positionen bei vier Seitendrehungen, Beschnittbox, Nummerierung, Projektwiederherstellung und bisherige PDF-Funktionen. Echter Browsertest bleibt offen.
+- Flaches GitHub-/Netlify-Paket ohne Unterordner.
+
 ## 1.3.0 — 26.12.2026
 - Dokumente und Projekte als eigene Hauptbereiche.
 - Gemeinsame Ordnerstruktur mit Unterordnern, Umbenennen, Verschieben und geschütztem Löschen; Suche im aktuellen Ordner.
@@ -29,7 +38,6 @@
 - Keine Installation oder Änderung auf dem Raspberry Pi.
 
 ## Weiterentwicklung (abgestimmter Plan)
-- 1.4.0: Text, Wasserzeichen, Seitenzahlen, Kopf-/Fußzeilen
 - 1.5.0: Unterschriften, Formulare, Inhaltsverzeichnisse
 - 1.6.0: Textsuche, dauerhafte Schwärzung, Komprimierung
 - 1.7.0: Word-/Excel-Konvertierung

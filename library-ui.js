@@ -23,7 +23,7 @@ export function ask({title,help='',name,folders,folderId=null,tools,tool,submit=
   try{dialog.showModal();if(name!==undefined){nameField.focus();nameField.select()}}catch(e){dialogActive=false;reject(e)}
  });
 }
-const pdfTools=[{id:'merge',label:'Zusammenfügen / Seiten bearbeiten'},{id:'split',label:'Aufteilen'},{id:'sort',label:'Sortieren'},{id:'rotate',label:'Drehen'},{id:'remove',label:'Seiten löschen'},{id:'duplicate',label:'Duplizieren'},{id:'text',label:'Text- und Leerseiten'}];
+const pdfTools=[{id:'merge',label:'Zusammenfügen / Seiten bearbeiten'},{id:'split',label:'Aufteilen'},{id:'sort',label:'Sortieren'},{id:'rotate',label:'Drehen'},{id:'remove',label:'Seiten löschen'},{id:'duplicate',label:'Duplizieren'},{id:'text',label:'Text- und Leerseiten'},{id:'add-text',label:'Text hinzufügen'},{id:'numbers',label:'Seitenzahlen'},{id:'header',label:'Kopf- und Fußzeilen'},{id:'watermark',label:'Wasserzeichen'}];
 const imageTools=[{id:'images',label:'Bilder zu PDF'},{id:'merge',label:'Zusammenfügen'}];
 export function createLibraryUI({onOpenDocument,onOpenProject,onNewProject,download}){
  let items=[],folder=ROOT,mode='documents',busy=false,request=0;

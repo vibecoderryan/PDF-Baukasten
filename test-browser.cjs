@@ -56,6 +56,16 @@ const dir=process.env.TEST_DIR||'/tmp/pdf-baukasten-test';
   await page.getByText('Browser Testordner',{exact:true}).click();
   await page.getByText('input.pdf',{exact:true}).click();await page.locator('#entry-submit').click();
   await page.waitForFunction(()=>document.querySelectorAll('#pages .page').length===3);
+  await page.locator('#tool-switch').selectOption('numbers');
+  await page.locator('#design-panel').waitFor();
+  await page.locator('#number-format').selectOption('total');await page.locator('#design-apply').click();
+  await page.waitForFunction(()=>document.getElementById('status').textContent.includes('3 Seite(n) gestaltet.'));
+  assert.equal(await page.locator('#pages .design-mark').count(),3);
+  await page.locator('#tool-switch').selectOption('watermark');
+  await page.locator('#watermark-text').fill('ENTWURF');await page.locator('#design-apply').click();
+  await page.waitForFunction(()=>document.getElementById('status').textContent.includes('3 Seite(n) gestaltet.'));
+  assert.equal(await page.locator('#pages .design-mark').first().textContent(),'2 Gestaltung(en)');
+
 
 
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);assert.deepEqual(errors,[]);assert.deepEqual(external,[]);

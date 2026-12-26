@@ -7,7 +7,7 @@
 <script defer src="pdf-lib.js"></script><script type="module" src="app.js"></script>
 </head>
 <body>
-<header><div class="topbar"><a class="brand" href="#/" aria-label="PDF-Baukasten Startseite"><span class="brand-icon" aria-hidden="true">PDF</span><strong>PDF-Baukasten</strong></a><span class="version">v1.3.0</span></div>
+<header><div class="topbar"><a class="brand" href="#/" aria-label="PDF-Baukasten Startseite"><span class="brand-icon" aria-hidden="true">PDF</span><strong>PDF-Baukasten</strong></a><span class="version">v1.4.0</span></div>
 <nav class="main-nav" aria-label="Hauptnavigation"><a href="#/" data-view="home">Werkzeuge</a><a href="#/documents" data-view="documents">Dokumente</a><a href="#/projects" data-view="projects">Projekte</a></nav></header>
 <main id="main">
 <section id="home">
@@ -30,7 +30,7 @@
 <section id="work" hidden>
 <button class="back" id="back">‹ Alle Werkzeuge</button>
 <div class="intro tool-intro"><h1 id="tool-title"></h1><p id="tool-description"></p></div>
-<div class="card project-bar"><div class="project-info"><strong id="project-label">Ungespeichertes Projekt</strong><small id="project-note" class="muted">Bearbeitungsstand lokal speichern</small></div><div class="project-actions"><button id="save-project">Projekt speichern</button><button id="save-project-copy" hidden>Als neues Projekt</button></div></div>
+<div class="card project-bar"><div class="project-info"><strong id="project-label">Ungespeichertes Projekt</strong><small id="project-note" class="muted">Bearbeitungsstand lokal speichern</small></div><div class="project-actions"><label class="tool-switch-label">Werkzeug wechseln<select id="tool-switch" aria-label="Werkzeug wechseln"></select></label><button id="save-project">Projekt speichern</button><button id="save-project-copy" hidden>Als neues Projekt</button></div></div>
 <div class="layout">
 <aside class="card controls">
 <h2>Quelldateien</h2>
@@ -44,6 +44,29 @@
 <label>Seitenrand<select id="image-margin"><option value="0">0 mm</option><option value="5">5 mm</option><option value="6.35" selected>Standard (6,35 mm)</option><option value="10">10 mm</option><option value="20">20 mm</option></select></label>
 <p class="muted limit">Gilt für alle importierten Bilder. Die Proportionen bleiben erhalten.</p>
 </details>
+<section id="design-panel" class="design-panel" hidden>
+<h2>Gestaltung</h2>
+<div id="design-text-fields" hidden>
+<label>Text<textarea id="design-text" maxlength="1000" rows="4" placeholder="Text auf der Seite"></textarea></label>
+<div class="field-pair"><label>X-Position (%)<input type="number" id="design-x" min="0" max="100" step="1" value="10"></label><label>Y-Position (%)<input type="number" id="design-y" min="0" max="100" step="1" value="10"></label></div>
+<p class="muted limit">Position von links und oben. Alternativ in die Seitenvorschau tippen.</p></div>
+<div id="design-numbers-fields" hidden>
+<label>Format<select id="number-format"><option value="number">1</option><option value="page">Seite 1</option><option value="total">Seite 1 von 10</option></select></label>
+<div class="field-pair"><label>Startnummer<input id="number-start" type="number" min="1" max="999999" value="1"></label><label>Position<select id="number-position"><option value="bottom">Unten</option><option value="top">Oben</option></select></label></div>
+<label>Abstand zum Rand (mm)<input type="number" id="number-margin" min="2" max="40" value="10"></label></div>
+<div id="design-header-fields" hidden>
+<label>Kopfzeile<input id="header-text" maxlength="160" placeholder="Optional"></label><label>Fußzeile<input id="footer-text" maxlength="160" placeholder="Optional"></label>
+<label>Abstand zum Rand (mm)<input type="number" id="header-margin" min="2" max="40" value="10"></label></div>
+<div id="design-watermark-fields" hidden>
+<label>Wasserzeichen<input id="watermark-text" maxlength="120" placeholder="z. B. Entwurf"></label>
+<div class="field-pair"><label>Winkel (°)<input id="watermark-angle" type="number" min="-75" max="75" value="35"></label><label>Deckkraft (%)<input id="watermark-opacity" type="number" min="5" max="85" value="20"></label></div></div>
+<div class="field-pair"><label>Schrift<select id="design-font"><option value="regular">Normal</option><option value="bold">Fett</option><option value="italic">Kursiv</option></select></label><label>Schriftgröße (pt)<input id="design-size" type="number" min="6" max="100" value="12"></label></div>
+<div class="field-pair"><label>Textfarbe<input type="color" id="design-color" value="#202020"></label><label id="design-align-label">Ausrichtung<select id="design-align"><option value="left">Links</option><option value="center">Mitte</option><option value="right">Rechts</option></select></label></div>
+<label>Anwenden auf<select id="design-scope"><option value="selected">Ausgewählte Seiten</option><option value="all">Alle Seiten</option><option value="range">Seitenbereich</option></select></label>
+<label id="design-range-label" hidden>Seitenbereich<input id="design-range" placeholder="z. B. 1–3, 5"></label>
+<button id="design-apply" class="primary design-apply">Übernehmen</button>
+<button id="design-remove-kind" class="quiet danger">Diese Gestaltung entfernen</button>
+</section>
 <details id="templates"><summary>Text- oder Leerseite hinzufügen</summary>
 <label>Papierformat<select id="format"><option>A4</option><option>A5</option><option>A4 quer</option></select></label>
 <label>Titel<input id="title" maxlength="120" placeholder="Optional"></label>
@@ -61,8 +84,8 @@
 <div id="pages" class="pages" aria-label="Seitenfolge"></div>
 <div id="empty" class="empty"><span class="page-symbol">▤</span><strong>Noch keine Seiten</strong><p>Füge eine Datei hinzu, um zu beginnen.</p></div>
 <div id="detail" hidden><div class="section-head"><h3 id="selected">Seite</h3><button id="preview">Vorschau laden</button></div>
-<div class="preview-wrap" id="preview-wrap" hidden><canvas id="thumb" aria-label="Seitenvorschau"></canvas></div>
-<div class="actions page-actions"><button id="left">← Früher</button><button id="right">Später →</button><button id="rotate-left">↺ 90°</button><button id="rotate">↻ 90°</button><button id="reverse">Reihenfolge umkehren</button><button id="dup">Duplizieren</button><button id="remove" class="danger">Löschen</button></div></div>
+<div class="preview-wrap" id="preview-wrap" hidden><div class="canvas-stage"><canvas id="thumb" aria-label="Seitenvorschau"></canvas><span id="position-marker" aria-hidden="true" hidden></span></div></div>
+<div id="overlay-panel" class="overlay-panel" hidden><h3>Gestaltung dieser Seite</h3><div id="overlay-list"></div></div><div class="actions page-actions"><button id="left">← Früher</button><button id="right">Später →</button><button id="rotate-left">↺ 90°</button><button id="rotate">↻ 90°</button><button id="reverse">Reihenfolge umkehren</button><button id="dup">Duplizieren</button><button id="remove" class="danger">Löschen</button></div></div>
 </section>
 </div>
 <section class="card export">
@@ -74,5 +97,5 @@
 </main>
 <dialog id="entry-dialog" aria-labelledby="entry-title">
 <form id="entry-form"><h2 id="entry-title"></h2><p id="entry-help" class="muted" hidden></p><label id="entry-name-label">Name<input id="entry-name" maxlength="120"></label><label id="entry-folder-label">Ordner<select id="entry-folder"></select></label><label id="entry-tool-label">Werkzeug<select id="entry-tool"></select></label><div class="actions dialog-actions"><button type="button" id="entry-cancel">Abbrechen</button><button class="primary" type="submit" id="entry-submit">Speichern</button></div></form>
-</dialog><footer><span>PDF-Baukasten</span><span>Entwicklungsversion 1.3.0</span></footer>
+</dialog><footer><span>PDF-Baukasten</span><span>Entwicklungsversion 1.4.0</span></footer>
 </body></html>

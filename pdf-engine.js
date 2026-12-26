@@ -1,4 +1,5 @@
 /* Browser-local PDF operations. No server API. */
+import {renderOverlays} from './pdf-design.js';
 const { PDFDocument, PDFName, StandardFonts, degrees, rgb }=window.PDFLib;
 export const LIMITS={files:32,bytes:45*1024*1024,pages:200,output:96*1024*1024};
 const formats={A4:[595.28,841.89],A5:[419.53,595.28],'A4 quer':[841.89,595.28]};
@@ -32,16 +33,31 @@ async function imageData(file){
   return {bytes,width:w,height:h};
  }finally{URL.revokeObjectURL(url)}
 }
-export async function imageDocument(image,layout=DEFAULT_IMAGE_LAYOUT){
+function imagePageSize(image,layout=DEFAULT_IMAGE_LAYOUT){
  const format=layout.format==='A5'?'A5':'A4',orientation=layout.orientation;
  if(!['auto','portrait','landscape'].includes(orientation))throw Error('Ungültige Bildausrichtung.');
  const margin=Number(layout.margin)*72/25.4;if(!Number.isFinite(margin)||margin<0||margin>100)throw Error('Ungültiger Seitenrand.');
- const doc=await PDFDocument.create(),embedded=await doc.embedPng(image.bytes);
  const landscape=orientation==='landscape'||(orientation==='auto'&&image.width>image.height);
  const [pw,ph]=landscape?[...formats[format]].reverse():formats[format];
  if(pw<=2*margin||ph<=2*margin)throw Error('Seitenrand ist zu groß.');
+ return {pw,ph,margin};
+}
+export async function imageDocument(image,layout=DEFAULT_IMAGE_LAYOUT){
+ const {pw,ph,margin}=imagePageSize(image,layout),doc=await PDFDocument.create(),embedded=await doc.embedPng(image.bytes);
  const page=doc.addPage([pw,ph]),fit=Math.min((pw-2*margin)/embedded.width,(ph-2*margin)/embedded.height),dw=embedded.width*fit,dh=embedded.height*fit;
  page.drawImage(embedded,{x:(pw-dw)/2,y:(ph-dh)/2,width:dw,height:dh});await doc.flush();return doc;
+}
+// Validate every targeted page's actual displayed geometry without copying the original content.
+export async function validateDesign(sources,pages,indices,{imageLayout=DEFAULT_IMAGE_LAYOUT}={}){
+ const doc=await PDFDocument.create(),fontCache=new Map();
+ for(const index of indices){
+  const spec=pages[index];if(!spec?.overlays?.length)continue;let w,h,rotation=spec.rotation;
+  if(spec.kind==='template'){[w,h]=formats[spec.format]||formats.A4;}
+  else{const source=sources[spec.source];if(!source)throw Error('Quelldatei fehlt.');if(source.image){const size=imagePageSize(source.image,imageLayout);w=size.pw;h=size.ph;}else{const src=source.doc.getPage(spec.index),box=src.getCropBox();w=box.width;h=box.height;rotation+=src.getRotation().angle;}}
+  const dummy=doc.addPage([w,h]);dummy.setRotation(degrees(rotation%360));
+  try{await renderOverlays(doc,dummy,spec.overlays,{index,total:pages.length,fontCache})}
+  catch(e){throw Error('Seite '+(index+1)+': '+e.message)}
+ }
 }
 function wrap(text,font,size,width){
  let lines=[];for(const paragraph of text.split(/\r?\n/)){let line='';for(const word of paragraph.split(/\s+/)){const trial=line?line+' '+word:word;if(font.widthOfTextAtSize(trial,size)>width){if(!line||font.widthOfTextAtSize(word,size)>width)throw Error('Ein Wort ist zu lang für die Seite.');lines.push(line);line=word}else line=trial;}lines.push(line);}
@@ -52,19 +68,20 @@ async function template(doc,spec){
  try{
   if(spec.title.trim()){for(const line of wrap(spec.title,bold,20,w-72)){if(y<45)throw Error('Titel passt nicht auf die Seite.');page.drawText(line,{x:36,y,size:20,font:bold});y-=26;}y-=10;page.drawLine({start:{x:36,y},end:{x:w-36,y},color:rgb(.25,.36,.52),thickness:1});y-=28;}
   for(const para of spec.text.split(/\r?\n/)){for(const line of wrap(para,font,11,w-72)){if(y<40)throw Error('Text passt nicht auf eine Seite. Bitte auf mehrere Seiten verteilen.');page.drawText(line,{x:36,y,size:11,font});y-=16;}y-=4;}
- }catch(e){if(/WinAnsi/.test(e.message))throw Error('Ein Zeichen wird in Version 1.3.0 nicht unterstützt.');throw e}
+ }catch(e){if(/WinAnsi/.test(e.message))throw Error('Ein Zeichen wird in Version 1.4.0 nicht unterstützt.');throw e}
  return page;
 }
-export async function build(sources,pages,{imageLayout=DEFAULT_IMAGE_LAYOUT}={}){
+export async function build(sources,pages,{imageLayout=DEFAULT_IMAGE_LAYOUT,pageOffset=0,pageTotal=pages.length}={}){
  if(!pages.length||pages.length>LIMITS.pages)throw Error('Bitte 1 bis 200 Seiten auswählen.');
- const out=await PDFDocument.create(),imageDocs=new Map();
- for(const spec of pages){
+ const out=await PDFDocument.create(),imageDocs=new Map(),fontCache=new Map();
+ for(const [index,spec] of pages.entries()){
   let page;
   if(spec.kind==='template')page=await template(out,spec);
   else {const source=sources[spec.source];if(!source)throw Error('Quelldatei fehlt.');let src=source.doc;if(source.image&&JSON.stringify(imageLayout)!==JSON.stringify(DEFAULT_IMAGE_LAYOUT)){if(!imageDocs.has(spec.source))imageDocs.set(spec.source,await imageDocument(source.image,imageLayout));src=imageDocs.get(spec.source);}[page]=await out.copyPages(src,[spec.index]);out.addPage(page);}
   page.setRotation(degrees((page.getRotation().angle+spec.rotation)%360));
+  try{await renderOverlays(out,page,spec.overlays,{index:pageOffset+index,total:pageTotal,fontCache})}catch(e){throw Error('Seite '+(pageOffset+index+1)+': '+e.message)}
  }
- out.setTitle('PDF-Baukasten');out.setCreator('PDF-Baukasten 1.3.0');const bytes=await out.save({useObjectStreams:true});
+ out.setTitle('PDF-Baukasten');out.setCreator('PDF-Baukasten 1.4.0');const bytes=await out.save({useObjectStreams:true});
  if(bytes.length>LIMITS.output)throw Error('Das Ergebnis ist zu groß. Bitte aufteilen.');
  return bytes;
 }
