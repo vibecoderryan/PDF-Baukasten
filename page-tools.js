@@ -16,7 +16,7 @@ export function moveBlock(pages,selection,target){
 export function duplicateSelected(pages,selection,limit=200){
  const selected=new Set(selection),copies=[],out=[];
  if(pages.length+pages.filter(p=>selected.has(p)).length>limit)throw Error('Maximal 200 Seiten.');
- for(const p of pages){out.push(p);if(selected.has(p)){const copy={...p};copies.push(copy);out.push(copy);}}
+ for(const p of pages){out.push(p);if(selected.has(p)){const copy={...p,...(p.uid?{uid:crypto.randomUUID()}: {})};copies.push(copy);out.push(copy);}}
  return {pages:out,copies};
 }
 export function splitPlan(pages,mode,raw,range){

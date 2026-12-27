@@ -7,7 +7,7 @@
 <script defer src="pdf-lib.js"></script><script type="module" src="app.js"></script>
 </head>
 <body>
-<header><div class="topbar"><a class="brand" href="#/" aria-label="PDF-Baukasten Startseite"><span class="brand-icon" aria-hidden="true">PDF</span><strong>PDF-Baukasten</strong></a><span class="version">v1.4.0</span></div>
+<header><div class="topbar"><a class="brand" href="#/" aria-label="PDF-Baukasten Startseite"><span class="brand-icon" aria-hidden="true">PDF</span><strong>PDF-Baukasten</strong></a><span class="version">v1.7.0</span></div>
 <nav class="main-nav" aria-label="Hauptnavigation"><a href="#/" data-view="home">Werkzeuge</a><a href="#/documents" data-view="documents">Dokumente</a><a href="#/projects" data-view="projects">Projekte</a></nav></header>
 <main id="main">
 <section id="home">
@@ -44,10 +44,31 @@
 <label>Seitenrand<select id="image-margin"><option value="0">0 mm</option><option value="5">5 mm</option><option value="6.35" selected>Standard (6,35 mm)</option><option value="10">10 mm</option><option value="20">20 mm</option></select></label>
 <p class="muted limit">Gilt für alle importierten Bilder. Die Proportionen bleiben erhalten.</p>
 </details>
+<section id="form-panel" class="design-panel" hidden>
+<h2>Formularfelder</h2><label>Quelldokument<select id="form-source"></select></label>
+<p id="form-message" class="muted limit" role="status"></p><div id="form-fields"></div>
+<button id="form-apply" class="primary design-apply">Formularwerte übernehmen</button>
+<p class="muted limit">Beim Export werden die ausgefüllten Werte fest in die PDF-Seiten eingebettet.</p>
+</section>
+<section id="toc-panel" class="design-panel" hidden>
+<h2>Inhaltsverzeichnis</h2>
+<label>Titel<input id="toc-title" value="Inhaltsverzeichnis" maxlength="100"></label>
+<label>Zielseite<select id="toc-target"></select></label>
+<label>Eintragstitel<input id="toc-entry" maxlength="160" placeholder="z. B. Einleitung"></label>
+<div class="actions"><button id="toc-add">Eintrag hinzufügen</button><button id="toc-auto">Alle Seiten</button></div>
+<div id="toc-entries" class="toc-entries"></div>
+<button id="toc-apply" class="primary design-apply">Inhaltsverzeichnis einfügen</button><button id="toc-remove" class="quiet danger">Inhaltsverzeichnis entfernen</button>
+<p class="muted limit">Das Verzeichnis steht am Dokumentanfang. Seitenzahlen und Sprunglinks werden beim Export berechnet.</p>
+</section>
+<section id="processing-panel" class="design-panel" hidden>
+<div id="search-panel" hidden><h2>Textsuche</h2><label>Suchbegriff<input id="search-query" type="search" maxlength="200" placeholder="Text suchen"></label><button id="search-run" class="primary">Dokument durchsuchen</button><div id="search-results" aria-live="polite"></div><p class="muted limit">Durchsucht die aktuelle Seitenfolge einschließlich eingefügter Texte. Keine Texterkennung für Scans.</p></div>
+<div id="redact-panel" hidden><h2>Dauerhaft schwärzen</h2><p class="muted">Vorschau laden, Anfang und Ende eines Rechtecks antippen oder Werte eingeben. Schwärzungen sind zunächst Projektmarkierungen. Der exportierte PDF-Inhalt wird komplett als neue Bilder aufgebaut, ohne Originaltexte, Links, Metadaten oder Anhänge. Kontrolliere jede Ausgabe; Originale und unsanitierte Projekte bleiben erhalten.</p><div class="field-pair"><label>Links %<input id="redact-x" type="number" min="0" max="100" step="0.1" value="10"></label><label>Oben %<input id="redact-y" type="number" min="0" max="100" step="0.1" value="10"></label></div><div class="field-pair"><label>Breite %<input id="redact-w" type="number" min="0.1" max="100" step="0.1" value="25"></label><label>Höhe %<input id="redact-h" type="number" min="0.1" max="100" step="0.1" value="10"></label></div><button id="redact-apply" class="primary">Bereich schwärzen</button><button id="redact-clear">Schwärzungen dieser Seite entfernen</button><p class="muted" id="redact-count"></p></div>
+<div id="compress-panel" hidden><h2>Komprimierung</h2><label>Verfahren<select id="compress-mode"><option value="lossless">Struktur optimieren (Text bleibt erhalten)</option><option value="image">Bild-PDF (Text und Links gehen verloren)</option></select></label><label>Bildqualität<select id="compress-dpi"><option value="96">Klein · 96 dpi</option><option value="150" selected>Ausgewogen · 150 dpi</option><option value="240">Hoch · 240 dpi</option></select></label><p class="muted limit">Bild-Komprimierung nur wenn die Datei kleiner wird; sonst bleibt die strukturierte Fassung. Geschwärzte Seiten werden nie aus Originaldaten rekonstruiert.</p></div>
+</section>
 <section id="design-panel" class="design-panel" hidden>
 <h2>Gestaltung</h2>
 <div id="design-text-fields" hidden>
-<label>Text<textarea id="design-text" maxlength="1000" rows="4" placeholder="Text auf der Seite"></textarea></label>
+<label id="design-text-label">Text<textarea id="design-text" maxlength="1000" rows="4" placeholder="Text auf der Seite"></textarea></label>
 <div class="field-pair"><label>X-Position (%)<input type="number" id="design-x" min="0" max="100" step="1" value="10"></label><label>Y-Position (%)<input type="number" id="design-y" min="0" max="100" step="1" value="10"></label></div>
 <p class="muted limit">Position von links und oben. Alternativ in die Seitenvorschau tippen.</p></div>
 <div id="design-numbers-fields" hidden>
@@ -60,8 +81,16 @@
 <div id="design-watermark-fields" hidden>
 <label>Wasserzeichen<input id="watermark-text" maxlength="120" placeholder="z. B. Entwurf"></label>
 <div class="field-pair"><label>Winkel (°)<input id="watermark-angle" type="number" min="-75" max="75" value="35"></label><label>Deckkraft (%)<input id="watermark-opacity" type="number" min="5" max="85" value="20"></label></div></div>
-<div class="field-pair"><label>Schrift<select id="design-font"><option value="regular">Normal</option><option value="bold">Fett</option><option value="italic">Kursiv</option></select></label><label>Schriftgröße (pt)<input id="design-size" type="number" min="6" max="100" value="12"></label></div>
-<div class="field-pair"><label>Textfarbe<input type="color" id="design-color" value="#202020"></label><label id="design-align-label">Ausrichtung<select id="design-align"><option value="left">Links</option><option value="center">Mitte</option><option value="right">Rechts</option></select></label></div>
+<div id="design-signature-fields" hidden>
+<canvas id="signature-pad" width="600" height="220" aria-label="Unterschrift zeichnen"></canvas>
+<div class="actions"><button id="signature-clear">Leeren</button><button id="signature-upload">Bild laden</button></div>
+<input id="signature-file" type="file" accept=".png,.jpg,.jpeg,.webp" hidden>
+<label>Stiftfarbe<select id="signature-color"><option value="#17202c">Schwarz</option><option value="#234e9e">Blau</option></select></label>
+<label>Breite (% der Seite)<input id="signature-width" type="number" min="5" max="85" value="30"></label>
+<p class="muted limit">Grafische Unterschrift; keine digitale Zertifikatssignatur.</p>
+</div>
+<div id="design-font-fields" class="field-pair"><label>Schrift<select id="design-font"><option value="regular">Normal</option><option value="bold">Fett</option><option value="italic">Kursiv</option></select></label><label>Schriftgröße (pt)<input id="design-size" type="number" min="6" max="100" value="12"></label></div>
+<div id="design-color-fields" class="field-pair"><label>Textfarbe<input type="color" id="design-color" value="#202020"></label><label id="design-align-label">Ausrichtung<select id="design-align"><option value="left">Links</option><option value="center">Mitte</option><option value="right">Rechts</option></select></label></div>
 <label>Anwenden auf<select id="design-scope"><option value="selected">Ausgewählte Seiten</option><option value="all">Alle Seiten</option><option value="range">Seitenbereich</option></select></label>
 <label id="design-range-label" hidden>Seitenbereich<input id="design-range" placeholder="z. B. 1–3, 5"></label>
 <button id="design-apply" class="primary design-apply">Übernehmen</button>
@@ -84,7 +113,7 @@
 <div id="pages" class="pages" aria-label="Seitenfolge"></div>
 <div id="empty" class="empty"><span class="page-symbol">▤</span><strong>Noch keine Seiten</strong><p>Füge eine Datei hinzu, um zu beginnen.</p></div>
 <div id="detail" hidden><div class="section-head"><h3 id="selected">Seite</h3><button id="preview">Vorschau laden</button></div>
-<div class="preview-wrap" id="preview-wrap" hidden><div class="canvas-stage"><canvas id="thumb" aria-label="Seitenvorschau"></canvas><span id="position-marker" aria-hidden="true" hidden></span></div></div>
+<div class="preview-wrap" id="preview-wrap" hidden><div class="canvas-stage"><canvas id="thumb" aria-label="Seitenvorschau"></canvas><span id="position-marker" aria-hidden="true" hidden></span><span id="redact-marker" aria-hidden="true" hidden></span></div></div>
 <div id="overlay-panel" class="overlay-panel" hidden><h3>Gestaltung dieser Seite</h3><div id="overlay-list"></div></div><div class="actions page-actions"><button id="left">← Früher</button><button id="right">Später →</button><button id="rotate-left">↺ 90°</button><button id="rotate">↻ 90°</button><button id="reverse">Reihenfolge umkehren</button><button id="dup">Duplizieren</button><button id="remove" class="danger">Löschen</button></div></div>
 </section>
 </div>
@@ -97,5 +126,5 @@
 </main>
 <dialog id="entry-dialog" aria-labelledby="entry-title">
 <form id="entry-form"><h2 id="entry-title"></h2><p id="entry-help" class="muted" hidden></p><label id="entry-name-label">Name<input id="entry-name" maxlength="120"></label><label id="entry-folder-label">Ordner<select id="entry-folder"></select></label><label id="entry-tool-label">Werkzeug<select id="entry-tool"></select></label><div class="actions dialog-actions"><button type="button" id="entry-cancel">Abbrechen</button><button class="primary" type="submit" id="entry-submit">Speichern</button></div></form>
-</dialog><footer><span>PDF-Baukasten</span><span>Entwicklungsversion 1.4.0</span></footer>
+</dialog><footer><span>PDF-Baukasten</span><span>Entwicklungsversion 1.7.0</span></footer>
 </body></html>

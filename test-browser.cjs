@@ -65,6 +65,14 @@ const dir=process.env.TEST_DIR||'/tmp/pdf-baukasten-test';
   await page.locator('#watermark-text').fill('ENTWURF');await page.locator('#design-apply').click();
   await page.waitForFunction(()=>document.getElementById('status').textContent.includes('3 Seite(n) gestaltet.'));
   assert.equal(await page.locator('#pages .design-mark').first().textContent(),'2 Gestaltung(en)');
+  await page.locator('#tool-switch').selectOption('signature');await page.locator('#signature-pad').waitFor();
+  await page.locator('#signature-pad').scrollIntoViewIfNeeded();const pad=await page.locator('#signature-pad').boundingBox();
+  await page.mouse.move(pad.x+20,pad.y+20);await page.mouse.down();await page.mouse.move(pad.x+100,pad.y+40,{steps:10});await page.mouse.move(pad.x+140,pad.y+15,{steps:10});await page.mouse.up();
+  await page.locator('#design-apply').click();await page.waitForFunction(()=>document.getElementById('status').textContent.includes('Seite(n) gestaltet.'));
+  await page.locator('#tool-switch').selectOption('contents');await page.locator('#toc-auto').click();await page.locator('#toc-apply').click();
+  await page.waitForFunction(()=>document.querySelectorAll('#pages .page').length===4);
+  assert.match(await page.locator('#pages .page').first().textContent(),/Inhaltsverzeichnis/);
+
 
 
 

@@ -1,5 +1,8 @@
 /* Browser-local PDF operations. No server API. */
+import {rasterPdf,normalizeRedactions} from './pdf-processing.js';
 import {renderOverlays} from './pdf-design.js';
+import {formMetadata,flattenForm,stripPageAnnotations} from './pdf-forms.js';
+import {numberMap,makeContentsPage,insertContentsLinks} from './pdf-contents.js';
 const { PDFDocument, PDFName, StandardFonts, degrees, rgb }=window.PDFLib;
 export const LIMITS={files:32,bytes:45*1024*1024,pages:200,output:96*1024*1024};
 const formats={A4:[595.28,841.89],A5:[419.53,595.28],'A4 quer':[841.89,595.28]};
@@ -7,18 +10,18 @@ export const DEFAULT_IMAGE_LAYOUT={format:'A4',orientation:'auto',margin:6.35};
 const isPDF=b=>new TextDecoder().decode(b.slice(0,5))==='%PDF-';
 const isImage=b=>(b[0]===255&&b[1]===216&&b[2]===255)||(b[0]===137&&b[1]===80&&b[2]===78&&b[3]===71)||(String.fromCharCode(...b.slice(0,4))==='RIFF'&&String.fromCharCode(...b.slice(8,12))==='WEBP');
 export async function inspect(file,mode){
- const bytes=new Uint8Array(await file.arrayBuffer());let doc,image=null;
+ const bytes=new Uint8Array(await file.arrayBuffer());let doc,image=null,form={fields:[],message:''};
  if(isPDF(bytes)){
   if(mode==='images')throw Error('Dieses Werkzeug akzeptiert nur Bilder.');
-  try{doc=await PDFDocument.load(bytes,{updateMetadata:false});}catch(e){throw Error(/encrypt/i.test(e.message)?'Passwortgeschützte PDFs werden nicht unterstützt.':'Die PDF-Datei konnte nicht gelesen werden.')}
+  try{doc=await PDFDocument.load(bytes,{updateMetadata:false});form=formMetadata(doc);}catch(e){throw Error(/encrypt/i.test(e.message)?'Passwortgeschützte PDFs werden nicht unterstützt.':'Die PDF-Datei konnte nicht gelesen werden.')}
  }else if(isImage(bytes)){
   if(mode!=='images'&&mode!=='merge')throw Error('Bitte eine PDF-Datei auswählen.');
   image=await imageData(file);doc=await imageDocument(image,DEFAULT_IMAGE_LAYOUT);
  }else throw Error('Nur gültige PDF-, JPEG-, PNG- und WEBP-Dateien sind erlaubt.');
  const count=doc.getPageCount();if(count<1||count>LIMITS.pages)throw Error('Eine Quelle muss 1 bis 200 Seiten enthalten.');
  // Page-level interactive annotations and actions are not supported in this version.
- for(const page of doc.getPages()){page.node.delete(PDFName.of('Annots'));page.node.delete(PDFName.of('AA'));}
- return {doc,count,name:file.name,size:file.size,image,file};
+ stripPageAnnotations(doc);
+ return {doc,count,name:file.name,size:file.size,image,file,formFields:form.fields,formMessage:form.message,formValues:[]};
 }
 async function imageData(file){
  const url=URL.createObjectURL(file);let image=new Image();
@@ -52,7 +55,7 @@ export async function validateDesign(sources,pages,indices,{imageLayout=DEFAULT_
  const doc=await PDFDocument.create(),fontCache=new Map();
  for(const index of indices){
   const spec=pages[index];if(!spec?.overlays?.length)continue;let w,h,rotation=spec.rotation;
-  if(spec.kind==='template'){[w,h]=formats[spec.format]||formats.A4;}
+  if(spec.kind==='template'){[w,h]=formats[spec.format]||formats.A4;}else if(spec.kind==='toc'){[w,h]=formats.A4;}
   else{const source=sources[spec.source];if(!source)throw Error('Quelldatei fehlt.');if(source.image){const size=imagePageSize(source.image,imageLayout);w=size.pw;h=size.ph;}else{const src=source.doc.getPage(spec.index),box=src.getCropBox();w=box.width;h=box.height;rotation+=src.getRotation().angle;}}
   const dummy=doc.addPage([w,h]);dummy.setRotation(degrees(rotation%360));
   try{await renderOverlays(doc,dummy,spec.overlays,{index,total:pages.length,fontCache})}
@@ -68,20 +71,24 @@ async function template(doc,spec){
  try{
   if(spec.title.trim()){for(const line of wrap(spec.title,bold,20,w-72)){if(y<45)throw Error('Titel passt nicht auf die Seite.');page.drawText(line,{x:36,y,size:20,font:bold});y-=26;}y-=10;page.drawLine({start:{x:36,y},end:{x:w-36,y},color:rgb(.25,.36,.52),thickness:1});y-=28;}
   for(const para of spec.text.split(/\r?\n/)){for(const line of wrap(para,font,11,w-72)){if(y<40)throw Error('Text passt nicht auf eine Seite. Bitte auf mehrere Seiten verteilen.');page.drawText(line,{x:36,y,size:11,font});y-=16;}y-=4;}
- }catch(e){if(/WinAnsi/.test(e.message))throw Error('Ein Zeichen wird in Version 1.4.0 nicht unterstützt.');throw e}
+ }catch(e){if(/WinAnsi/.test(e.message))throw Error('Ein Zeichen wird in Version 1.7.0 nicht unterstützt.');throw e}
  return page;
 }
-export async function build(sources,pages,{imageLayout=DEFAULT_IMAGE_LAYOUT,pageOffset=0,pageTotal=pages.length}={}){
+export async function build(sources,pages,{imageLayout=DEFAULT_IMAGE_LAYOUT,pageOffset=0,pageTotal=pages.length,referencePages=null}={}){
  if(!pages.length||pages.length>LIMITS.pages)throw Error('Bitte 1 bis 200 Seiten auswählen.');
- const out=await PDFDocument.create(),imageDocs=new Map(),fontCache=new Map();
+ const out=await PDFDocument.create(),imageDocs=new Map(),formDocs=new Map(),fontCache=new Map(),numbers=numberMap(referencePages||pages,referencePages?0:pageOffset),links=[],destinations=new Map();
  for(const [index,spec] of pages.entries()){
   let page;
   if(spec.kind==='template')page=await template(out,spec);
-  else {const source=sources[spec.source];if(!source)throw Error('Quelldatei fehlt.');let src=source.doc;if(source.image&&JSON.stringify(imageLayout)!==JSON.stringify(DEFAULT_IMAGE_LAYOUT)){if(!imageDocs.has(spec.source))imageDocs.set(spec.source,await imageDocument(source.image,imageLayout));src=imageDocs.get(spec.source);}[page]=await out.copyPages(src,[spec.index]);out.addPage(page);}
+  else if(spec.kind==='toc'){const result=await makeContentsPage(out,spec,numbers);page=result.page;links.push(...result.links);}
+  else {const source=sources[spec.source];if(!source)throw Error('Quelldatei fehlt.');let src=source.doc;if(source.formFields?.some(f=>f.kind!=='unsupported')){if(!formDocs.has(spec.source))formDocs.set(spec.source,await flattenForm(source));src=formDocs.get(spec.source);}if(source.image&&JSON.stringify(imageLayout)!==JSON.stringify(DEFAULT_IMAGE_LAYOUT)){if(!imageDocs.has(spec.source))imageDocs.set(spec.source,await imageDocument(source.image,imageLayout));src=imageDocs.get(spec.source);}[page]=await out.copyPages(src,[spec.index]);out.addPage(page);}
+  if(spec.uid&&!destinations.has(spec.uid))destinations.set(spec.uid,page);
   page.setRotation(degrees((page.getRotation().angle+spec.rotation)%360));
   try{await renderOverlays(out,page,spec.overlays,{index:pageOffset+index,total:pageTotal,fontCache})}catch(e){throw Error('Seite '+(pageOffset+index+1)+': '+e.message)}
  }
- out.setTitle('PDF-Baukasten');out.setCreator('PDF-Baukasten 1.4.0');const bytes=await out.save({useObjectStreams:true});
+ insertContentsLinks(out,links,destinations);
+ out.setTitle('PDF-Baukasten');out.setCreator('PDF-Baukasten 1.7.0');let bytes=await out.save({useObjectStreams:true});
+ const masks=pages.map(p=>normalizeRedactions(p.redactions));if(masks.some(r=>r.length))bytes=await rasterPdf(bytes,masks,{dpi:200,secure:true});
  if(bytes.length>LIMITS.output)throw Error('Das Ergebnis ist zu groß. Bitte aufteilen.');
  return bytes;
 }

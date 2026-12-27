@@ -1,6 +1,6 @@
 /* Non-destructive visible PDF overlays; coordinates are relative to the displayed CropBox. */
 const {StandardFonts,degrees,rgb}=window.PDFLib;
-const kinds=new Set(['add-text','numbers','header','watermark']);
+const kinds=new Set(['add-text','numbers','header','watermark','signature']);
 const fonts={regular:StandardFonts.Helvetica,bold:StandardFonts.HelveticaBold,italic:StandardFonts.HelveticaOblique};
 const alignments=new Set(['left','center','right']);
 const between=(v,a,b)=>typeof v==='number'&&Number.isFinite(v)&&v>=a&&v<=b;
@@ -10,6 +10,10 @@ function oneLine(v,max,allowEmpty=false){const s=textValue(v,max,allowEmpty);req
 export function normalizeOverlay(value){
  const v=value||{};requireValue(kinds.has(v.kind),'Unbekannte Gestaltung.');
  requireValue(typeof v.id==='string'&&v.id.length>0&&v.id.length<=80,'Ungültige Gestaltungs-ID.');
+ if(v.kind==='signature'){
+  requireValue(typeof v.data==='string'&&v.data.length<2_000_000&&/^iVBORw0KGgo[A-Za-z0-9+/=]+$/.test(v.data)&&between(v.x,0,100)&&between(v.y,0,100)&&between(v.width,5,85),'Unterschrift oder Position ungültig.');
+  return {kind:v.kind,id:v.id,data:v.data,x:v.x,y:v.y,width:v.width};
+ }
  requireValue(Object.hasOwn(fonts,v.font)&&between(v.size,6,100)&&/^#[0-9a-f]{6}$/i.test(v.color),'Schrift oder Farbe ungültig.');
  const base={kind:v.kind,id:v.id,font:v.font,size:v.size,color:v.color.toLowerCase()};
  if(v.kind==='add-text'){
@@ -38,7 +42,7 @@ export function applyOverlay(pages,targets,raw){
  requireValue(set.size>0,'Bitte mindestens eine Seite auswählen.');
  const replacements=new Map(),output=pages.map(p=>{
   if(!set.has(p))return p;
-  const previous=p.overlays||[],overlays=spec.kind==='add-text'?[...previous,spec]:[...previous.filter(x=>x.kind!==spec.kind),spec];
+  const previous=p.overlays||[],overlays=['add-text','signature'].includes(spec.kind)?[...previous,spec]:[...previous.filter(x=>x.kind!==spec.kind),spec];
   normalizeOverlays(overlays);const next={...p,overlays};replacements.set(p,next);return next;
  });
  return {pages:output,replacements};
@@ -101,6 +105,12 @@ export async function renderOverlays(doc,page,raw,{index,total,fontCache}){
  if(!raw?.length)return;
  const list=normalizeOverlays(raw),g=visualGeometry(page);
  for(const spec of list){
+  if(spec.kind==='signature'){
+   const key='signature:'+spec.data;if(!fontCache.has(key))fontCache.set(key,await doc.embedPng(Uint8Array.from(atob(spec.data),c=>c.charCodeAt(0))));
+   const img=fontCache.get(key),w=g.width*spec.width/100,h=w*img.height/img.width,vx=g.width*spec.x/100,vy=g.height-g.height*spec.y/100-h;
+   requireValue(vx+w<=g.width+0.01&&vy>=0&&img.width*img.height<=2_000_000,'Unterschrift passt nicht auf diese Seite. Bitte Position oder Breite anpassen.');
+   page.drawImage(img,{...visualPoint(g,vx,vy),width:w,height:h,rotate:degrees(g.angle)});continue;
+  }
   if(!fontCache.has(spec.font))fontCache.set(spec.font,await doc.embedFont(fonts[spec.font]));
   const font=fontCache.get(spec.font),paint=color(spec.color),s=spec.size;
   if(spec.kind==='numbers'){
